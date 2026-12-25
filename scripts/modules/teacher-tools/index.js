@@ -662,7 +662,9 @@ function renderSightReadingPractice(practiceState) {
   return `
     <section class="teacher-practice-shell">
       <div class="teacher-practice-topbar">
-        <div class="teacher-practice-topbar__actions"></div>
+        <div class="teacher-practice-topbar__actions">
+          <button class="button button--ghost teacher-practice-return-home" type="button">返回工具页</button>
+        </div>
       </div>
 
       <div class="teacher-practice-layout">
@@ -706,6 +708,9 @@ function renderSightReadingPractice(practiceState) {
                     .join("")}
                 </div>
               </div>
+              <div class="teacher-practice-interval-guide">
+                <img src="./assets/images/keyboard-interval-guide.png" alt="音程辅助标识" />
+              </div>
             </div>
           </div>
         </section>
@@ -732,6 +737,19 @@ function renderSightReadingPractice(practiceState) {
 function bindSightReadingPractice({ root, practiceState, rerender }) {
   const keyboardWrap = root.querySelector(".teacher-practice-keyboard-wrap");
   const keyConfigMap = Object.fromEntries(sightReadingKeys.map((key) => [key.id, key]));
+
+  root.querySelector(".teacher-practice-return-home")?.addEventListener("click", () => {
+    if (practiceState.clearTimer) {
+      window.clearTimeout(practiceState.clearTimer);
+      practiceState.clearTimer = null;
+    }
+    practiceState.activeKey = null;
+    const teacherToolsState = root.__teacherToolsState;
+    if (teacherToolsState) {
+      teacherToolsState.view = "home";
+    }
+    rerender();
+  });
 
   const ensureBlackMask = () => {
     if (practiceState.blackMask) {
@@ -804,6 +822,13 @@ function bindSightReadingPractice({ root, practiceState, rerender }) {
     audio.play().catch(() => undefined);
   };
 
+  sightReadingKeys.forEach((key) => {
+    if (!practiceState.audioMap[key.id]) {
+      practiceState.audioMap[key.id] = new Audio(key.audio);
+      practiceState.audioMap[key.id].preload = "auto";
+    }
+  });
+
   const clearActiveKey = () => {
     if (!practiceState.activeKey) {
       return;
@@ -834,10 +859,26 @@ function bindSightReadingPractice({ root, practiceState, rerender }) {
         return;
       }
       triggerActiveKey(keyId);
+      button.blur();
     };
 
-    button.addEventListener("pointerdown", handleTrigger);
-    button.addEventListener("click", handleTrigger);
+    button.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse") {
+        return;
+      }
+      handleTrigger(event);
+    });
+
+    button.addEventListener("click", (event) => {
+      if (event.detail === 0) {
+        return;
+      }
+      handleTrigger(event);
+    });
+
+    button.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+    });
   });
 }
 
@@ -863,8 +904,8 @@ export const teacherToolsModule = {
   },
   getHeaderBackAction(state) {
     const moduleState = ensureTeacherToolsState(state);
-    if (moduleState.view === "score-editor" || moduleState.view === "sight-reading") {
-      return { label: "返回上一级" };
+    if (moduleState.view === "score-editor") {
+      return null;
     }
     return { label: "返回上一页" };
   },
@@ -937,6 +978,7 @@ export const teacherToolsModule = {
     }
 
     if (moduleState.view === "sight-reading") {
+      root.__teacherToolsState = moduleState;
       bindSightReadingPractice({
         root,
         practiceState: moduleState.practice,

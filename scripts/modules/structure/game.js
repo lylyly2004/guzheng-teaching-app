@@ -212,6 +212,7 @@ export function bindStructureGame({ root, closeOverlay } = {}) {
   let houyueshanHitTest = null;
   let yanzhuHitTest = null;
   let qinxianHitTest = null;
+  let pointerDrag = null;
   const snapTolerance = {
     qintou: 28,
     qinwei: 28,
@@ -222,6 +223,188 @@ export function bindStructureGame({ root, closeOverlay } = {}) {
     yanzhu: 28,
     qinxian: 22
   };
+
+  const getGuideByPiece = (pieceId) => {
+    switch (pieceId) {
+      case "qintou":
+        return qintouGuide;
+      case "qinwei":
+        return qinweiGuide;
+      case "mianban":
+        return mianbanGuide;
+      case "ceban":
+        return cebanGuide;
+      case "qianyueshan":
+        return qianyueshanGuide;
+      case "houyueshan":
+        return houyueshanGuide;
+      case "yanzhu":
+        return yanzhuGuide;
+      case "qinxian":
+        return qinxianGuide;
+      default:
+        return null;
+    }
+  };
+
+  const getHitTestByPiece = (pieceId) => {
+    switch (pieceId) {
+      case "qintou":
+        return qintouHitTest;
+      case "qinwei":
+        return qinweiHitTest;
+      case "mianban":
+        return mianbanHitTest;
+      case "ceban":
+        return cebanHitTest;
+      case "qianyueshan":
+        return qianyueshanHitTest;
+      case "houyueshan":
+        return houyueshanHitTest;
+      case "yanzhu":
+        return yanzhuHitTest;
+      case "qinxian":
+        return qinxianHitTest;
+      default:
+        return null;
+    }
+  };
+
+  const canPlacePiece = (pieceId) => {
+    const button = root.querySelector(`.puzzle-piece-button[data-piece="${pieceId}"]`);
+    return Boolean(button && !button.hasAttribute("disabled"));
+  };
+
+  const isValidDropTarget = (pieceId, clientX, clientY) => {
+    if (!pieceId || !canPlacePiece(pieceId)) {
+      return false;
+    }
+
+    const hitTest = getHitTestByPiece(pieceId);
+    if (typeof hitTest === "function") {
+      return hitTest(clientX, clientY);
+    }
+
+    const zone = root.querySelector(`.puzzle-zone[data-zone="${pieceId}"]`);
+    if (!zone || zone.classList.contains("is-filled")) {
+      return false;
+    }
+
+    const rect = zone.getBoundingClientRect();
+    return clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom;
+  };
+
+  const updateDropFeedback = (pieceId, clientX, clientY) => {
+    clearDropState();
+    if (!pieceId || !isValidDropTarget(pieceId, clientX, clientY)) {
+      return false;
+    }
+
+    const guide = getGuideByPiece(pieceId);
+    const zone = root.querySelector(`.puzzle-zone[data-zone="${pieceId}"]`);
+    guide?.classList.add("is-active");
+    zone?.classList.add("is-active");
+    return true;
+  };
+
+  const createPointerGhost = (button) => {
+    const ghost = button.cloneNode(true);
+    ghost.classList.add("is-pointer-ghost");
+    ghost.removeAttribute("draggable");
+    ghost.removeAttribute("disabled");
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.style.position = "fixed";
+    ghost.style.left = "0";
+    ghost.style.top = "0";
+    ghost.style.margin = "0";
+    ghost.style.zIndex = "9999";
+    ghost.style.pointerEvents = "none";
+    ghost.style.opacity = "0.92";
+    ghost.style.transform = "translate(-50%, -105%) scale(0.96)";
+    document.body.appendChild(ghost);
+    return ghost;
+  };
+
+  const updatePointerGhost = (ghost, clientX, clientY) => {
+    if (!ghost) {
+      return;
+    }
+
+    ghost.style.left = `${clientX}px`;
+    ghost.style.top = `${clientY}px`;
+  };
+
+  const flashMissedDrop = (pieceId) => {
+    const button = root.querySelector(`.puzzle-piece-button[data-piece="${pieceId}"]`);
+    if (!button) {
+      return;
+    }
+
+    button.classList.remove("is-drop-miss");
+    window.requestAnimationFrame(() => {
+      button.classList.add("is-drop-miss");
+      window.setTimeout(() => {
+        button.classList.remove("is-drop-miss");
+      }, 280);
+    });
+  };
+
+  const clearPointerDrag = () => {
+    if (!pointerDrag) {
+      return;
+    }
+
+    document.body.classList.remove("is-touch-dragging");
+    try {
+      pointerDrag.button.releasePointerCapture?.(pointerDrag.pointerId);
+    } catch {
+      // ignore
+    }
+    pointerDrag.button.classList.remove("is-dragging");
+    pointerDrag.ghost?.remove();
+    pointerDrag = null;
+    activePiece = null;
+    clearDropState();
+    window.removeEventListener("pointermove", handlePointerMove);
+    window.removeEventListener("pointerup", handlePointerUp);
+    window.removeEventListener("pointercancel", handlePointerCancel);
+  };
+
+  function handlePointerMove(event) {
+    if (!pointerDrag || event.pointerId !== pointerDrag.pointerId) {
+      return;
+    }
+
+    event.preventDefault();
+    updatePointerGhost(pointerDrag.ghost, event.clientX, event.clientY);
+    pointerDrag.canDrop = updateDropFeedback(pointerDrag.pieceId, event.clientX, event.clientY);
+  }
+
+  function handlePointerUp(event) {
+    if (!pointerDrag || event.pointerId !== pointerDrag.pointerId) {
+      return;
+    }
+
+    event.preventDefault();
+    const { pieceId } = pointerDrag;
+    const canDrop = isValidDropTarget(pieceId, event.clientX, event.clientY);
+    clearPointerDrag();
+
+    if (canDrop) {
+      placePiece(pieceId);
+    } else {
+      flashMissedDrop(pieceId);
+    }
+  }
+
+  function handlePointerCancel(event) {
+    if (!pointerDrag || event.pointerId !== pointerDrag.pointerId) {
+      return;
+    }
+
+    event.preventDefault();
+    clearPointerDrag();
+  }
 
   const getContainedImageRect = (imageElement) => {
     if (!imageElement) {
@@ -615,6 +798,39 @@ export function bindStructureGame({ root, closeOverlay } = {}) {
   }
 
   pieceButtons.forEach((button) => {
+    button.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse") {
+        return;
+      }
+
+      if (button.hasAttribute("disabled")) {
+        event.preventDefault();
+        return;
+      }
+
+      event.preventDefault();
+      clearPointerDrag();
+      activePiece = button.dataset.piece;
+      button.classList.add("is-dragging");
+      document.body.classList.add("is-touch-dragging");
+      try {
+        button.setPointerCapture?.(event.pointerId);
+      } catch {
+        // ignore
+      }
+      pointerDrag = {
+        pieceId: button.dataset.piece,
+        button,
+        pointerId: event.pointerId,
+        ghost: createPointerGhost(button),
+      };
+      updatePointerGhost(pointerDrag.ghost, event.clientX, event.clientY);
+      updateDropFeedback(pointerDrag.pieceId, event.clientX, event.clientY);
+      window.addEventListener("pointermove", handlePointerMove, { passive: false });
+      window.addEventListener("pointerup", handlePointerUp, { passive: false });
+      window.addEventListener("pointercancel", handlePointerCancel, { passive: false });
+    });
+
     button.addEventListener("dragstart", (event) => {
       if (button.hasAttribute("disabled")) {
         event.preventDefault();
@@ -663,227 +879,37 @@ export function bindStructureGame({ root, closeOverlay } = {}) {
 
   artboard?.addEventListener("dragover", (event) => {
     const hoveredPiece = activePiece || event.dataTransfer?.getData("text/plain");
-    if (hoveredPiece === "qintou") {
-      const qintouButton = root.querySelector('.puzzle-piece-button[data-piece="qintou"]');
-      if (qintouButton?.hasAttribute("disabled")) {
-        return;
-      }
-
-      if (!qintouHitTest?.(event.clientX, event.clientY)) {
-        qintouGuide?.classList.remove("is-active");
-      } else {
-        event.preventDefault();
-        qintouGuide?.classList.add("is-active");
-      }
+    const isTargetActive = updateDropFeedback(hoveredPiece, event.clientX, event.clientY);
+    if (isTargetActive) {
+      event.preventDefault();
     }
-
-    if (hoveredPiece === "qinwei") {
-      const qinweiButton = root.querySelector('.puzzle-piece-button[data-piece="qinwei"]');
-      if (qinweiButton?.hasAttribute("disabled")) {
-        return;
-      }
-
-      if (!qinweiHitTest?.(event.clientX, event.clientY)) {
-        qinweiGuide?.classList.remove("is-active");
-      } else {
-        event.preventDefault();
-        qinweiGuide?.classList.add("is-active");
-      }
-    }
-
-    if (hoveredPiece === "mianban") {
-      const mianbanButton = root.querySelector('.puzzle-piece-button[data-piece="mianban"]');
-      if (mianbanButton?.hasAttribute("disabled")) {
-        return;
-      }
-
-      if (!mianbanHitTest?.(event.clientX, event.clientY)) {
-        mianbanGuide?.classList.remove("is-active");
-      } else {
-        event.preventDefault();
-        mianbanGuide?.classList.add("is-active");
-      }
-    }
-
-    if (hoveredPiece === "qianyueshan") {
-      const qianyueshanButton = root.querySelector('.puzzle-piece-button[data-piece="qianyueshan"]');
-      if (qianyueshanButton?.hasAttribute("disabled")) {
-        return;
-      }
-
-      if (!qianyueshanHitTest?.(event.clientX, event.clientY)) {
-        qianyueshanGuide?.classList.remove("is-active");
-      } else {
-        event.preventDefault();
-        qianyueshanGuide?.classList.add("is-active");
-      }
-    }
-
-    if (hoveredPiece === "houyueshan") {
-      const houyueshanButton = root.querySelector('.puzzle-piece-button[data-piece="houyueshan"]');
-      if (houyueshanButton?.hasAttribute("disabled")) {
-        return;
-      }
-
-      if (!houyueshanHitTest?.(event.clientX, event.clientY)) {
-        houyueshanGuide?.classList.remove("is-active");
-      } else {
-        event.preventDefault();
-        houyueshanGuide?.classList.add("is-active");
-      }
-    }
-
-    if (hoveredPiece === "yanzhu") {
-      const yanzhuButton = root.querySelector('.puzzle-piece-button[data-piece="yanzhu"]');
-      if (yanzhuButton?.hasAttribute("disabled")) {
-        return;
-      }
-
-      if (!yanzhuHitTest?.(event.clientX, event.clientY)) {
-        yanzhuGuide?.classList.remove("is-active");
-      } else {
-        event.preventDefault();
-        yanzhuGuide?.classList.add("is-active");
-      }
-    }
-
-    if (hoveredPiece === "qinxian") {
-      const qinxianButton = root.querySelector('.puzzle-piece-button[data-piece="qinxian"]');
-      if (qinxianButton?.hasAttribute("disabled")) {
-        return;
-      }
-
-      if (!qinxianHitTest?.(event.clientX, event.clientY)) {
-        qinxianGuide?.classList.remove("is-active");
-      } else {
-        event.preventDefault();
-        qinxianGuide?.classList.add("is-active");
-      }
-    }
-
-    if (hoveredPiece !== "ceban") {
-      return;
-    }
-
-    const cebanButton = root.querySelector('.puzzle-piece-button[data-piece="ceban"]');
-    if (cebanButton?.hasAttribute("disabled")) {
-      return;
-    }
-
-    if (!cebanHitTest?.(event.clientX, event.clientY)) {
-      cebanGuide?.classList.remove("is-active");
-      return;
-    }
-
-    event.preventDefault();
-    cebanGuide?.classList.add("is-active");
   });
 
   artboard?.addEventListener("drop", (event) => {
     const droppedPiece = activePiece || event.dataTransfer?.getData("text/plain");
-    if (droppedPiece === "qintou") {
-      event.preventDefault();
-      qintouGuide?.classList.remove("is-active");
-      if (!qintouHitTest?.(event.clientX, event.clientY)) {
-        return;
-      }
-
-      placePiece("qintou");
-      activePiece = null;
-      return;
-    }
-
-    if (droppedPiece === "qinwei") {
-      event.preventDefault();
-      qinweiGuide?.classList.remove("is-active");
-      if (!qinweiHitTest?.(event.clientX, event.clientY)) {
-        return;
-      }
-
-      placePiece("qinwei");
-      activePiece = null;
-      return;
-    }
-
-    if (droppedPiece === "mianban") {
-      event.preventDefault();
-      mianbanGuide?.classList.remove("is-active");
-      if (!mianbanHitTest?.(event.clientX, event.clientY)) {
-        return;
-      }
-
-      placePiece("mianban");
-      activePiece = null;
-      return;
-    }
-
-    if (droppedPiece === "qianyueshan") {
-      event.preventDefault();
-      qianyueshanGuide?.classList.remove("is-active");
-      if (!qianyueshanHitTest?.(event.clientX, event.clientY)) {
-        return;
-      }
-
-      placePiece("qianyueshan");
-      activePiece = null;
-      return;
-    }
-
-    if (droppedPiece === "houyueshan") {
-      event.preventDefault();
-      houyueshanGuide?.classList.remove("is-active");
-      if (!houyueshanHitTest?.(event.clientX, event.clientY)) {
-        return;
-      }
-
-      placePiece("houyueshan");
-      activePiece = null;
-      return;
-    }
-
-    if (droppedPiece === "yanzhu") {
-      event.preventDefault();
-      yanzhuGuide?.classList.remove("is-active");
-      if (!yanzhuHitTest?.(event.clientX, event.clientY)) {
-        return;
-      }
-
-      placePiece("yanzhu");
-      activePiece = null;
-      return;
-    }
-
-    if (droppedPiece === "qinxian") {
-      event.preventDefault();
-      qinxianGuide?.classList.remove("is-active");
-      if (!qinxianHitTest?.(event.clientX, event.clientY)) {
-        return;
-      }
-
-      placePiece("qinxian");
-      activePiece = null;
-      return;
-    }
-
-    if (droppedPiece !== "ceban") {
+    if (!droppedPiece) {
       return;
     }
 
     event.preventDefault();
-    cebanGuide?.classList.remove("is-active");
-    if (!cebanHitTest?.(event.clientX, event.clientY)) {
+    const canDrop = isValidDropTarget(droppedPiece, event.clientX, event.clientY);
+    clearDropState();
+    if (!canDrop) {
+      flashMissedDrop(droppedPiece);
       return;
     }
 
-    placePiece("ceban");
+    placePiece(droppedPiece);
     activePiece = null;
   });
 
   closeButton?.addEventListener("click", () => {
+    clearPointerDrag();
     closeOverlay?.();
   });
 
   completeConfirmButton?.addEventListener("click", () => {
+    clearPointerDrag();
     completeDialog?.classList.remove("is-open");
     completeDialog?.setAttribute("aria-hidden", "true");
   });

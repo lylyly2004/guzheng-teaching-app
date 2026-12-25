@@ -76,6 +76,7 @@
   width: 100%;
   text-align: left;
   padding: 30px 22px;
+  min-height: 96px;
   border-radius: 22px;
   border: 1px solid rgba(125, 85, 46, 0.22);
   background:
@@ -219,6 +220,7 @@
   position: relative;
   z-index: 1;
   padding: 32px 34px 36px;
+  overscroll-behavior: contain;
 }
 
 .view-grid {
@@ -549,7 +551,8 @@
 }
 
 .dashboard-action-card .button {
-  min-width: 92px;
+  min-width: 110px;
+  min-height: 48px;
 }
 
 .dashboard-action-card > div {
@@ -1170,6 +1173,7 @@
   display: grid;
   gap: 6px;
   padding: 18px 18px 16px;
+  min-height: 72px;
   border-radius: 18px;
   border: 1px solid rgba(125, 85, 46, 0.16);
   background:
@@ -1560,6 +1564,7 @@
   align-items: center;
   gap: 12px;
   padding: 16px 18px;
+  min-height: 72px;
   border-radius: 16px;
   border: 1px solid rgba(125, 85, 46, 0.16);
   background: rgba(255, 251, 245, 0.94);
@@ -1616,7 +1621,8 @@
 .subnav-button,
 .sidebar-action,
 .game-piece-button {
-  padding: 12px 16px;
+  min-height: 52px;
+  padding: 12px 18px;
   border-radius: 16px;
   border: 1px solid rgba(125, 85, 46, 0.16);
   background: rgba(255, 251, 245, 0.94);
@@ -1998,7 +2004,48 @@
 }
 
 @media (max-width: 1280px) {
-  .workspace-shell {
+.workspace-shell button,
+.workspace-shell input,
+.workspace-shell textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.workspace-shell .button,
+.workspace-shell .sidebar-item,
+.workspace-shell .hotspot-button,
+.workspace-shell .craft-button,
+.workspace-shell .step-button,
+.workspace-shell .subnav-button,
+.workspace-shell .game-piece-button,
+.workspace-shell .puzzle-piece-button,
+.workspace-shell .score-editor-tag,
+.workspace-shell .score-editor-line,
+.workspace-shell .teacher-practice-key-trigger {
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.workspace-shell .button,
+.workspace-shell .sidebar-item,
+.workspace-shell .hotspot-button,
+.workspace-shell .craft-button,
+.workspace-shell .step-button,
+.workspace-shell .subnav-button,
+.workspace-shell .game-piece-button,
+.workspace-shell .score-editor-tag,
+.workspace-shell .score-editor-line,
+.workspace-shell .teacher-practice-key-trigger {
+  min-height: 48px;
+}
+
+.workspace-shell .score-editor-input,
+.workspace-shell .score-editor-textarea {
+  touch-action: manipulation;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.workspace-shell {
     grid-template-columns: 320px minmax(0, 1fr);
   }
 
@@ -2187,6 +2234,7 @@
     rgba(255, 251, 244, 0.98);
   border: 1px solid rgba(190, 154, 115, 0.18);
   overflow: hidden;
+  touch-action: none;
 }
 
 .fullscreen-panel--game .game-complete-dialog {
@@ -2205,6 +2253,7 @@
 .fullscreen-panel--game .puzzle-stage-artboard {
   position: absolute;
   inset: 3% 0.5% 6%;
+  touch-action: none;
 }
 
 .fullscreen-panel--game .puzzle-stage-guide {
@@ -2510,6 +2559,7 @@
   border-color: rgba(201, 145, 82, 0.72);
   background: rgba(233, 186, 122, 0.12);
   box-shadow: inset 0 0 0 1px rgba(255, 247, 230, 0.6);
+  filter: saturate(1.05);
 }
 
 .fullscreen-panel--game .puzzle-zone.is-filled {
@@ -2568,6 +2618,7 @@
   background: rgba(244, 224, 188, 0.72);
   box-shadow: 0 18px 32px rgba(165, 127, 86, 0.18);
   overflow-x: auto;
+  touch-action: pan-x;
 }
 
 .fullscreen-panel--game .puzzle-piece-row {
@@ -2592,10 +2643,43 @@
   background: rgba(255, 251, 245, 0.96);
   box-shadow: 0 10px 22px rgba(156, 118, 79, 0.12);
   cursor: grab;
+  touch-action: none;
 }
 
 .fullscreen-panel--game .puzzle-piece-button.is-dragging {
   opacity: 0.7;
+  transform: scale(0.98);
+}
+
+.fullscreen-panel--game .puzzle-piece-button.is-drop-miss {
+  animation: puzzle-piece-miss 280ms ease;
+}
+
+@keyframes puzzle-piece-miss {
+  0% {
+    transform: translateX(0);
+    box-shadow: 0 10px 22px rgba(156, 118, 79, 0.12);
+  }
+
+  30% {
+    transform: translateX(-5px);
+    box-shadow: 0 12px 24px rgba(182, 83, 63, 0.18);
+  }
+
+  60% {
+    transform: translateX(5px);
+    box-shadow: 0 12px 24px rgba(182, 83, 63, 0.18);
+  }
+
+  100% {
+    transform: translateX(0);
+    box-shadow: 0 10px 22px rgba(156, 118, 79, 0.12);
+  }
+}
+
+body.is-touch-dragging {
+  user-select: none;
+  overscroll-behavior: none;
 }
 
 .fullscreen-panel--game .puzzle-piece-button.is-placed {
@@ -3094,6 +3178,7 @@
   align-content: space-between;
   gap: 18px;
   min-height: 220px;
+  min-width: 0;
   padding: 24px;
   border-radius: 24px;
   border: 1px solid rgba(117, 83, 49, 0.12);
@@ -3101,6 +3186,11 @@
     linear-gradient(180deg, rgba(255, 252, 248, 0.97), rgba(246, 236, 221, 0.9)),
     radial-gradient(circle at top right, rgba(214, 174, 105, 0.14), transparent 42%);
   box-shadow: 0 14px 28px rgba(78, 47, 18, 0.08);
+}
+
+.teacher-tool-launch .button {
+  min-width: 132px;
+  min-height: 48px;
 }
 
 .teacher-tool-launch.is-featured {
@@ -3137,6 +3227,15 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+.score-editor-topbar__actions .button,
+.teacher-practice-topbar__actions .button,
+.fullscreen-panel--game .game-topbar .button,
+.fullscreen-panel--game .game-complete-dialog__card .button {
+  min-width: 132px;
+  min-height: 48px;
+  padding-inline: 18px;
 }
 
 .score-editor-layout {
@@ -3209,8 +3308,8 @@
 
 .score-editor-tag,
 .score-editor-line {
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: 48px;
+  padding: 0 16px;
   border: 1px solid rgba(176, 138, 95, 0.18);
   border-radius: 12px;
   background: rgba(247, 236, 217, 0.72);
@@ -3524,6 +3623,23 @@
     linear-gradient(180deg, rgba(255, 252, 248, 0.94), rgba(245, 235, 218, 0.88)),
     radial-gradient(circle at top left, rgba(255, 255, 255, 0.36), transparent 36%);
   box-shadow: 0 18px 34px rgba(80, 47, 18, 0.08);
+  touch-action: manipulation;
+}
+
+.teacher-practice-interval-guide {
+  width: 100%;
+  max-width: none;
+  margin: -42px auto 0;
+  display: flex;
+  justify-content: center;
+  overflow: visible;
+}
+
+.teacher-practice-interval-guide img {
+  width: 1200px;
+  max-width: none;
+  height: auto;
+  display: block;
 }
 
 .teacher-practice-keyboard {
@@ -3580,6 +3696,7 @@
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   z-index: 2;
+  touch-action: manipulation;
 }
 
 .teacher-practice-key-trigger {
@@ -3589,6 +3706,22 @@
   padding: 0;
   background: transparent;
   cursor: pointer;
+  touch-action: manipulation;
+}
+
+.workspace-shell .button:active,
+.workspace-shell .sidebar-item:active,
+.workspace-shell .hotspot-button:active,
+.workspace-shell .craft-button:active,
+.workspace-shell .step-button:active,
+.workspace-shell .subnav-button:active,
+.workspace-shell .game-piece-button:active,
+.workspace-shell .puzzle-piece-button:active,
+.workspace-shell .score-editor-tag:active,
+.workspace-shell .score-editor-line:active,
+.workspace-shell .teacher-practice-key-trigger:active,
+.teacher-tool-launch:active {
+  transform: scale(0.985);
 }
 
 .teacher-practice-panel--side {

@@ -99,7 +99,7 @@ function updateHeader() {
       : { label: "返回上一页" };
 
   headerActions.innerHTML =
-    state.activeModuleId === defaultModuleId
+    state.activeModuleId === defaultModuleId || !headerBackAction
       ? ""
       : `<button class="button button--ghost" id="header-back-dashboard">${headerBackAction?.label || "返回上一页"}</button>`;
 
